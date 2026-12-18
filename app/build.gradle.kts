@@ -22,8 +22,8 @@ android {
         applicationId = "app.mailcowlogs.viewer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20500
-        versionName = "2.5.0"
+        versionCode = 20501
+        versionName = "2.5.1"
 
         buildConfigField("String", "APP_REPO_URL", "\"$repoUrl\"")
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
