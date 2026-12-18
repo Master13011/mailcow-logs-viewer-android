@@ -30,6 +30,7 @@
         android:layout_height="44dp"
         android:layout_gravity="bottom|end"
         android:layout_margin="16dp"
+        android:layout_marginBottom="80dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Paramètres"
         android:src="@android:drawable/ic_menu_preferences" />
