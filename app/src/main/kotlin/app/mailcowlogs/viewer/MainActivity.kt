@@ -137,7 +137,9 @@ class MainActivity : AppCompatActivity() {
 
         refresh.setOnRefreshListener { webView.reload() }
         // Ne déclenche le "pull to refresh" que lorsque la page est tout en haut.
-        refresh.setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
+        refresh.setOnChildScrollUpCallback { _, _ ->
+            webView.canScrollVertically(-1)
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
