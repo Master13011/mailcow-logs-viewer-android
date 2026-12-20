@@ -1,4 +1,4 @@
-# mailcow Logs Viewer – application Android
+# Mailcow Logs Viewer – application Android
 
 Client Android (WebView durcie) pour [mailcow Logs Viewer](https://github.com/ShlomiPorush/mailcow-logs-viewer).
 
