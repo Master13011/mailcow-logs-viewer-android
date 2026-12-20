@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
+import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -83,6 +84,10 @@ class MainActivity : AppCompatActivity() {
     private var pageInitialized = false
     private var pendingSavedState: Bundle? = null
 
+    // Position de défilement réelle de la page (la SPA fait défiler un conteneur interne,
+    // donc webView.canScrollVertically() renvoie toujours false). Mis à jour par le JS injecté.
+    @Volatile private var pageCanScrollUp = false
+
     private val inactivityRunnable = Runnable {
         // Ne verrouille que si l'écran est visible : en arrière-plan, le contrôle
         // est fait par onResume() à partir des horodatages.
@@ -138,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         refresh.setOnRefreshListener { webView.reload() }
         // Ne déclenche le "pull to refresh" que lorsque la page est tout en haut.
         refresh.setOnChildScrollUpCallback { _, _ ->
-            webView.canScrollVertically(-1)
+            webView.canScrollVertically(-1) || pageCanScrollUp
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -523,6 +528,14 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
         }
 
+        // Ne fait que renseigner un booléen (aucune donnée sensible exposée).
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun setCanScrollUp(value: Boolean) {
+                pageCanScrollUp = value
+            }
+        }, "MailcowNative")
+
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, false)
@@ -547,12 +560,14 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                pageCanScrollUp = false
                 progress.visibility = View.VISIBLE
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
                 refresh.isRefreshing = false
+                view.evaluateJavascript(SCROLL_TRACKER_JS, null)
             }
 
             override fun onReceivedError(
@@ -794,5 +809,39 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_LOCK = "lock_enabled"
         const val ACTION_CHANGE_SERVER = "app.mailcowlogs.viewer.CHANGE_SERVER"
         private const val BACKEND_REPO_URL = "https://github.com/ShlomiPorush/mailcow-logs-viewer"
+
+        /**
+         * Détecte si l'élément touché (ou un de ses parents) est défilé vers le bas.
+         * Évalué au début de chaque geste : le pull-to-refresh ne peut alors pas se déclencher
+         * au milieu d'un défilement. Hors geste (inertie), l'état suit les évènements scroll.
+         */
+        private const val SCROLL_TRACKER_JS = """
+(function () {
+  if (window.__mcScrollHook || !window.MailcowNative) return;
+  window.__mcScrollHook = true;
+  var touching = false;
+  function canScrollUp(el) {
+    while (el && el.nodeType === 1 && el !== document.body && el !== document.documentElement) {
+      if (el.scrollTop > 0) {
+        var oy = getComputedStyle(el).overflowY;
+        if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return true;
+      }
+      el = el.parentElement;
+    }
+    var se = document.scrollingElement || document.documentElement;
+    return (window.pageYOffset || (se && se.scrollTop) || 0) > 0;
+  }
+  function report(t) {
+    try { window.MailcowNative.setCanScrollUp(canScrollUp(t)); } catch (e) {}
+  }
+  document.addEventListener('touchstart', function (e) { touching = true; report(e.target); },
+    { capture: true, passive: true });
+  var end = function () { touching = false; };
+  document.addEventListener('touchend', end, { capture: true, passive: true });
+  document.addEventListener('touchcancel', end, { capture: true, passive: true });
+  document.addEventListener('scroll', function (e) { if (!touching) report(e.target); },
+    { capture: true, passive: true });
+})();
+"""
     }
 }
